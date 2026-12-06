@@ -106,8 +106,23 @@ test('SVG with script is red', async () => {
   assert.strictEqual((await Scan.analyze('card.svg', enc('<svg xmlns="http://www.w3.org/2000/svg"><script>location="http://x.top"</script></svg>'))).level, 'red');
 });
 
+console.log('Name only (before downloading)');
+test('name check: dangerous names are red', () => {
+  for (const n of ['Jemputan_Kahwin.pdf.apk', 'Gambar_Parcel.apk', 'Invoice_‮fdp.apk', 'Resit.pdf.exe', 'update.vbs', 'Gaji.xlsm']) assert.strictEqual(Scan.analyzeName(n).level, 'red', n);
+});
+test('name check: archives and web pages are yellow', () => {
+  for (const n of ['Fail_Penting.zip', 'Gambar.rar', 'Semak_Akaun.html']) assert.strictEqual(Scan.analyzeName(n).level, 'yellow', n);
+});
+test('name check: ordinary names are green', () => {
+  for (const n of ['Menu_Kenduri.pdf', 'IMG-20261206-WA0001.jpg', 'Senarai.docx', 'VID-20261206.mp4']) assert.strictEqual(Scan.analyzeName(n).level, 'green', n);
+});
+test('name check: double extension says what it pretends to be', () => {
+  const f = Scan.analyzeName('Jemputan_Kahwin.pdf.apk').findings.find((x) => x.id === 'doubleExt');
+  assert.deepStrictEqual(f.values, { fake: 'pdf', real: 'apk' });
+});
+
 console.log('Translations');
-const findingIds = ['bidi', 'doubleExt', 'spaces', 'disguised', 'mismatch', 'apkFile', 'exeFile', 'scriptFile', 'lnkFile', 'diskFile', 'lure', 'apkPerms', 'apkUnreadable', 'zipDanger', 'zipEncrypted', 'macro', 'embedded', 'remoteTemplate', 'pdfJs', 'pdfLaunch', 'pdfEmbedded', 'pdfAuto', 'pdfSubmit', 'badLinks', 'links', 'pdfCompressed', 'htmlFile', 'htmlPassword', 'htmlForm', 'svgScript', 'obfuscated', 'redirect'];
+const findingIds = ['archiveName', 'unknownExt', 'bidi', 'doubleExt', 'spaces', 'disguised', 'mismatch', 'apkFile', 'exeFile', 'scriptFile', 'lnkFile', 'diskFile', 'lure', 'apkPerms', 'apkUnreadable', 'zipDanger', 'zipEncrypted', 'macro', 'embedded', 'remoteTemplate', 'pdfJs', 'pdfLaunch', 'pdfEmbedded', 'pdfAuto', 'pdfSubmit', 'badLinks', 'links', 'pdfCompressed', 'htmlFile', 'htmlPassword', 'htmlForm', 'svgScript', 'obfuscated', 'redirect'];
 test('scan.js only emits translated finding ids', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scan.js'), 'utf8');
   const used = [...src.matchAll(/add\('(\w+)'/g)].map((m) => m[1]);
