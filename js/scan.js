@@ -340,35 +340,5 @@
     return res;
   }
 
-  // ---------- name only (before downloading: WhatsApp shows the name, not the content) ----------
-  function analyzeName(rawName) {
-    const name = String(rawName || '').trim();
-    const findings = [];
-    const add = (id, severity, values) => { if (!findings.some((f) => f.id === id)) findings.push({ id, severity, values: values || {} }); };
-    BIDI.lastIndex = 0;
-    if (BIDI.test(name)) add('bidi', 'high', { real: name.replace(BIDI, '⟲') });
-    BIDI.lastIndex = 0;
-    const clean = name.replace(BIDI, '');
-    const dbl = /\.(pdf|jpe?g|png|gif|heic|docx?|xlsx?|pptx?|mp4|mp3|txt|zip)\s*\.([a-z0-9]{2,5})\s*$/i.exec(clean);
-    if (dbl && DANGEROUS.has(EXT_FAMILY[dbl[2].toLowerCase()])) add('doubleExt', 'high', { fake: dbl[1], real: dbl[2] });
-    if (/\s{5,}\S*\.[a-z0-9]{1,5}\s*$/i.test(clean)) add('spaces', 'medium', {});
-    const ext = extOf(clean);
-    const fam = EXT_FAMILY[ext] || (ext ? 'other' : 'none');
-    if (fam === 'apk') add('apkFile', 'high', {});
-    if (fam === 'exe') add('exeFile', 'high', {});
-    if (fam === 'script') add('scriptFile', 'high', { ext });
-    if (fam === 'shortcut') add('lnkFile', 'high', {});
-    if (fam === 'disk') add('diskFile', 'medium', {});
-    if (fam === 'html') add('htmlFile', 'medium', {});
-    if (/^(docm|xlsm|pptm)$/.test(ext)) add('macro', 'high', {});
-    if (fam === 'archive') add('archiveName', 'medium', { ext });
-    if (fam === 'other' || fam === 'none') add('unknownExt', 'low', {});
-    const lure = LURES.exec(clean);
-    if (lure && findings.some((f) => f.severity === 'high')) add('lure', 'medium', { word: lure[0] });
-    findings.sort((a, b) => SEV_RANK[b.severity] - SEV_RANK[a.severity]);
-    const top = findings.length ? findings[0].severity : null;
-    return { name, nameOnly: true, ext, claimed: fam, findings, level: top === 'high' ? 'red' : top === 'medium' ? 'yellow' : 'green' };
-  }
-
-  return { analyze, analyzeName, detectType, extOf, permGroups, linkRisk };
+  return { analyze, detectType, extOf, permGroups, linkRisk };
 });
