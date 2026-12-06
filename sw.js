@@ -1,6 +1,7 @@
 /* Before You Open — service worker: offline cache + receive files shared from WhatsApp. */
 const VERSION = 'boo-v2';
-const ASSETS = ['./', 'index.html', 'css/style.css', 'js/zip.js', 'js/axml.js', 'js/scan.js', 'js/samples.js', 'js/i18n.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const V = '?v=2';
+const ASSETS = ['./', 'index.html', 'css/style.css' + V, 'js/zip.js' + V, 'js/axml.js' + V, 'js/scan.js' + V, 'js/samples.js' + V, 'js/i18n.js' + V, 'js/app.js' + V, 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
