@@ -268,6 +268,8 @@
       obfuscated: { title: '代码被故意混淆', why: 'atob / eval 之类的写法用来隐藏真正的网址和行为。' },
       archiveName: { title: '这是压缩包（.{ext}）', why: '下载前看不到里面有什么，很多病毒就藏在压缩包里。下载后不要解压，先分享到这里检查。' },
       unknownExt: { title: '看不出是什么类型的文件', why: '没有常见的后缀。下载后先分享到这里检查真实类型。' },
+      archiveOpaque: { title: '这是 {ext} 压缩包，无法检查里面', why: 'RAR / 7z 压缩包没办法在浏览器里打开检查，骗子常用它们包装病毒。不要解压；先打电话问清楚发送的人，或在电脑上用杀毒软件扫描。' },
+      pdfObfuscated: { title: 'PDF 故意把危险指令藏起来：{what}', why: '危险指令被压缩或编码（例如把 /JavaScript 写成 /J#61vaScript）来躲避检查。正常的文件没有理由这样做。' },
       redirect: { title: '打开后会自动跳转网页', why: '会把你带到你看不到网址的网站。' },
     },
     en: {
@@ -304,6 +306,8 @@
       obfuscated: { title: 'Code is deliberately scrambled', why: 'Tricks like atob / eval hide the real web address and behaviour.' },
       archiveName: { title: 'This is an archive (.{ext})', why: 'You can’t see what’s inside before downloading, and malware often hides in archives. After downloading, don’t extract it — share it here first.' },
       unknownExt: { title: 'Unknown file type', why: 'No common extension. After downloading, share it here to see its real type.' },
+      archiveOpaque: { title: 'This {ext} archive can’t be checked inside', why: 'RAR / 7z archives can’t be opened in the browser, and scammers often use them to wrap malware. Don’t extract it; call the sender first, or scan it with antivirus on a computer.' },
+      pdfObfuscated: { title: 'PDF deliberately hides risky commands: {what}', why: 'Risky commands are compressed or encoded (e.g. /JavaScript written as /J#61vaScript) to dodge scanners. Normal documents have no reason to do this.' },
       redirect: { title: 'Jumps to another web page when opened', why: 'Takes you to a site whose address you never see.' },
     },
     ms: {
@@ -340,6 +344,8 @@
       obfuscated: { title: 'Kod sengaja dikaburkan', why: 'Helah seperti atob / eval menyembunyikan alamat web dan tingkah laku sebenar.' },
       archiveName: { title: 'Ini arkib (.{ext})', why: 'Isinya tidak kelihatan sebelum muat turun, dan perisian hasad sering bersembunyi dalam arkib. Selepas muat turun, jangan ekstrak — kongsi ke sini dahulu.' },
       unknownExt: { title: 'Jenis fail tidak diketahui', why: 'Tiada sambungan biasa. Selepas muat turun, kongsi ke sini untuk lihat jenis sebenar.' },
+      archiveOpaque: { title: 'Arkib {ext} ini tidak boleh disemak isinya', why: 'Arkib RAR / 7z tidak boleh dibuka dalam pelayar, dan penipu sering menggunakannya untuk membungkus perisian hasad. Jangan ekstrak; telefon pengirim dahulu, atau imbas dengan antivirus di komputer.' },
+      pdfObfuscated: { title: 'PDF sengaja menyembunyikan arahan berisiko: {what}', why: 'Arahan berisiko dimampatkan atau dikodkan (cth. /JavaScript ditulis /J#61vaScript) untuk mengelak pengimbas. Dokumen biasa tiada sebab berbuat begini.' },
       redirect: { title: 'Melompat ke laman lain bila dibuka', why: 'Membawa anda ke laman yang alamatnya anda tidak nampak.' },
     },
   };
@@ -369,9 +375,9 @@
   };
 
   const types = {
-    zh: { apk: 'Android 安装包 (APK)', xapk: 'Android 安装包 (XAPK)', exe: 'Windows 程序', elf: 'Linux/Android 程序', lnk: 'Windows 快捷方式', ole: '旧版 Office 文件', office: 'Office 文件', zip: 'ZIP 压缩包', archive: '压缩包', pdf: 'PDF', jpeg: 'JPEG 照片', png: 'PNG 图片', gif: 'GIF 动图', webp: 'WebP 图片', heic: 'HEIC 照片', image: '照片', video: '视频', audio: '音频', iso: '光盘映像', disk: '光盘映像', svg: 'SVG 图片', html: '网页 (HTML)', text: '文字', script: '脚本', shortcut: '快捷方式', unknown: '未知', other: '其他', none: '没有后缀' },
-    en: { apk: 'Android app (APK)', xapk: 'Android app (XAPK)', exe: 'Windows program', elf: 'Linux/Android program', lnk: 'Windows shortcut', ole: 'old Office file', office: 'Office file', zip: 'ZIP archive', archive: 'archive', pdf: 'PDF', jpeg: 'JPEG photo', png: 'PNG image', gif: 'GIF', webp: 'WebP image', heic: 'HEIC photo', image: 'photo', video: 'video', audio: 'audio', iso: 'disk image', disk: 'disk image', svg: 'SVG image', html: 'web page (HTML)', text: 'text', script: 'script', shortcut: 'shortcut', unknown: 'unknown', other: 'other', none: 'no extension' },
-    ms: { apk: 'app Android (APK)', xapk: 'app Android (XAPK)', exe: 'program Windows', elf: 'program Linux/Android', lnk: 'pintasan Windows', ole: 'fail Office lama', office: 'fail Office', zip: 'arkib ZIP', archive: 'arkib', pdf: 'PDF', jpeg: 'gambar JPEG', png: 'imej PNG', gif: 'GIF', webp: 'imej WebP', heic: 'gambar HEIC', image: 'gambar', video: 'video', audio: 'audio', iso: 'imej cakera', disk: 'imej cakera', svg: 'imej SVG', html: 'laman web (HTML)', text: 'teks', script: 'skrip', shortcut: 'pintasan', unknown: 'tidak diketahui', other: 'lain', none: 'tiada sambungan' },
+    zh: { apk: 'Android 安装包 (APK)', xapk: 'Android 安装包 (XAPK)', exe: 'Windows 程序', elf: 'Linux/Android 程序', lnk: 'Windows 快捷方式', ole: '旧版 Office 文件', office: 'Office 文件', zip: 'ZIP 压缩包', rar: 'RAR 压缩包', '7z': '7z 压缩包', archive: '压缩包', pdf: 'PDF', jpeg: 'JPEG 照片', png: 'PNG 图片', gif: 'GIF 动图', webp: 'WebP 图片', heic: 'HEIC 照片', image: '照片', video: '视频', audio: '音频', iso: '光盘映像', disk: '光盘映像', svg: 'SVG 图片', html: '网页 (HTML)', text: '文字', script: '脚本', shortcut: '快捷方式', unknown: '未知', other: '其他', none: '没有后缀' },
+    en: { apk: 'Android app (APK)', xapk: 'Android app (XAPK)', exe: 'Windows program', elf: 'Linux/Android program', lnk: 'Windows shortcut', ole: 'old Office file', office: 'Office file', zip: 'ZIP archive', rar: 'RAR archive', '7z': '7z archive', archive: 'archive', pdf: 'PDF', jpeg: 'JPEG photo', png: 'PNG image', gif: 'GIF', webp: 'WebP image', heic: 'HEIC photo', image: 'photo', video: 'video', audio: 'audio', iso: 'disk image', disk: 'disk image', svg: 'SVG image', html: 'web page (HTML)', text: 'text', script: 'script', shortcut: 'shortcut', unknown: 'unknown', other: 'other', none: 'no extension' },
+    ms: { apk: 'app Android (APK)', xapk: 'app Android (XAPK)', exe: 'program Windows', elf: 'program Linux/Android', lnk: 'pintasan Windows', ole: 'fail Office lama', office: 'fail Office', zip: 'arkib ZIP', rar: 'arkib RAR', '7z': 'arkib 7z', archive: 'arkib', pdf: 'PDF', jpeg: 'gambar JPEG', png: 'imej PNG', gif: 'GIF', webp: 'imej WebP', heic: 'gambar HEIC', image: 'gambar', video: 'video', audio: 'audio', iso: 'imej cakera', disk: 'imej cakera', svg: 'imej SVG', html: 'laman web (HTML)', text: 'teks', script: 'skrip', shortcut: 'pintasan', unknown: 'tidak diketahui', other: 'lain', none: 'tiada sambungan' },
   };
 
   const reasons = {
