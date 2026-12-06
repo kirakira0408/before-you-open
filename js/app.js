@@ -19,6 +19,7 @@
     document.documentElement.lang = lang === 'zh' ? 'zh' : lang;
     document.title = I18N.ui[lang].title;
     document.querySelectorAll('[data-i18n]').forEach((el) => { el.innerHTML = t(el.dataset.i18n); });
+    const ni = $('#nameInput'); if (ni) ni.placeholder = I18N.ui[lang].namePlaceholder;
     document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   }
 
@@ -34,7 +35,17 @@
     return `<li class="f ${f.severity}"><span class="dot" aria-hidden="true"></span><div><b>${fill(tr.title, v)}</b><p>${fill(tr.why, v)}</p></div></li>`;
   }
 
+  function nameCardHtml(r, i) {
+    const shown = r.name.replace(BIDI, '');
+    const verdict = r.level === 'green' ? t('nameGreen') : t(r.level);
+    const body = (r.findings.length ? `<ul class="findings">${r.findings.map(findingHtml).join('')}</ul>` : '') +
+      `<p class="note">${r.level === 'red' ? t('nameRedNote') : t('nameGreenNote')}</p>`;
+    return `<article class="card ${r.level}" id="r${i}"><header><span class="badge" aria-hidden="true">${r.level === 'red' ? '✕' : r.level === 'yellow' ? '!' : '✓'}</span>` +
+      `<div><h3 class="fname" dir="ltr">${esc(shown)}</h3><span class="verdict">${verdict}</span> <span class="tag">${t('nameOnly')}</span></div></header>${body}</article>`;
+  }
+
   function cardHtml(r, i) {
+    if (r.nameOnly) return nameCardHtml(r, i);
     if (r.level === 'error') return `<article class="card error"><header><span class="badge">!</span><h3 class="fname">${esc(r.name)}</h3></header><p>${t('readError')}</p></article>`;
     const shownName = r.name.replace(BIDI, '');
     const dbl = r.findings.find((f) => f.id === 'doubleExt');
@@ -109,6 +120,15 @@
   $('#files').addEventListener('change', (e) => { scanItems(fromFileList(e.target.files)); e.target.value = ''; });
   $('#folder').addEventListener('change', (e) => { scanItems(fromFileList(e.target.files)); e.target.value = ''; });
   $('#demo').addEventListener('click', async () => scanItems(await Samples.all(), true));
+  $('#nameForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('#nameInput').value.trim();
+    if (!v) { $('#nameInput').focus(); return; }
+    isDemo = false; setStatus('');
+    results = [Scan.analyzeName(v)];
+    render();
+    $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   if (!('webkitdirectory' in document.createElement('input')) || /Android|iPhone|iPad/i.test(navigator.userAgent)) $('#folderBtn').hidden = true;
 
   const drop = $('#drop');
