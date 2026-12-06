@@ -48,16 +48,20 @@ receiver’s phone can unlock it. So Before You Open checks in two steps:
 
 - A website **cannot silently watch the WhatsApp folder** — phones do not allow that. The user has to share or pick the file
   (one tap with the share target).
-- Checks are **rule-based static analysis**, not an antivirus. It never runs the file. A clever attacker can hide things,
-  e.g. JavaScript inside compressed PDF streams, or an APK whose danger is in code rather than permissions.
-- RAR / 7z contents and password-protected ZIP contents can’t be listed (the lock itself is reported as a warning).
+- Checks are **rule-based static analysis**, not an antivirus. It never runs the file. Hidden tricks it does handle:
+  PDF names encoded as `#xx` (`/J#61vaScript`), JavaScript inside compressed PDF object streams, zips inside zips
+  (two levels), and programs renamed `.jpg` inside a zip. What it can still miss: PDF tricks using exotic filters,
+  an APK whose danger is in code rather than permissions, a brand-new `https` phishing domain, and zero-click
+  exploits in images/videos (those need OS and WhatsApp updates).
+- RAR / 7z and password-protected ZIP contents can’t be listed; they are reported as yellow / red warnings instead
+  of being passed as green.
 - Green means “none of the signs we check for”, not “safe”.
 
 ## Run locally
 
 ```powershell
 node serve.js            # http://localhost:5175
-node tests/scan.test.js  # 31 tests: ZIP/APK parsing, every demo sample, name tricks, translations
+node tests/scan.test.js  # 41 tests: ZIP/APK parsing, every demo sample, hidden PDF/zip tricks, false-alarm guard, name tricks, translations
 node tools/make-icons.js # regenerates icons/ (pure Node, zlib)
 node tools/make-test-files.js ..\test-files  # harmless VIRUS_TEST_* and CLEAN_TEST_* folder / zip / pdf for testing on a phone
 ```
