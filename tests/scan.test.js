@@ -1,0 +1,118 @@
+// Run: node tests/scan.test.js   (Node 18+)
+const assert = require('assert');
+const Zip = require('../js/zip.js');
+const Axml = require('../js/axml.js');
+const Scan = require('../js/scan.js');
+const Samples = require('../js/samples.js');
+const I18N = require('../js/i18n.js');
+
+let pass = 0, fail = 0;
+const queue = [];
+const test = (name, fn) => queue.push([name, fn]);
+const enc = (s) => new TextEncoder().encode(s);
+const ids = (r) => r.findings.map((f) => f.id);
+
+console.log('ZIP + APK manifest');
+test('zip round-trip (stored)', async () => {
+  const z = Zip.build([{ name: 'a.txt', data: 'hello' }, { name: '文件.pdf', data: '%PDF-1.4' }]);
+  const l = Zip.list(z);
+  assert.deepStrictEqual(l.map((e) => e.name), ['a.txt', '文件.pdf']);
+  assert.strictEqual(new TextDecoder().decode(await Zip.read(z, l[0])), 'hello');
+});
+test('encrypted entries are flagged and not read', async () => {
+  const z = Zip.build([{ name: 'x.exe', data: 'MZ', encrypted: true }]);
+  const [e] = Zip.list(z);
+  assert.strictEqual(e.encrypted, true);
+  assert.strictEqual(await Zip.read(z, e), null);
+});
+test('binary manifest round-trip finds package + service permission', () => {
+  const p = Axml.parse(Axml.encode({ package: 'com.demo', permissions: ['android.permission.READ_SMS'], services: [{ name: '.S', permission: 'android.permission.BIND_ACCESSIBILITY_SERVICE' }] }));
+  assert.strictEqual(p.package, 'com.demo');
+  assert.deepStrictEqual(p.permissions.map((x) => x.name), ['android.permission.READ_SMS', 'android.permission.BIND_ACCESSIBILITY_SERVICE']);
+});
+test('garbage does not throw', async () => {
+  const junk = new Uint8Array(500).map((_, i) => (i * 31) & 255);
+  Axml.parse(junk);
+  junk.set([0x50, 0x4B, 0x03, 0x04]);
+  await Scan.analyze('junk.zip', junk);
+});
+
+console.log('Demo samples');
+for (const s of Samples.LIST) {
+  test(`${s.name} -> ${s.expect}`, async () => {
+    const r = await Scan.analyze(s.name, await s.make());
+    assert.strictEqual(r.level, s.expect, ids(r).join(','));
+    assert.match(r.sha256 || '', /^[0-9a-f]{64}$/);
+  });
+}
+test('fake JPG is caught as a disguised APK with SMS + accessibility', async () => {
+  const r = await Scan.analyze('Gambar_Parcel.jpg', await Samples.LIST[1].make());
+  assert.strictEqual(r.realType, 'apk');
+  assert.ok(ids(r).includes('disguised'));
+  const groups = r.apk.groups.map((g) => g.group);
+  assert.ok(groups.includes('sms') && groups.includes('accessibility'), groups.join(','));
+});
+test('locked zip lists the hidden .pdf.exe', async () => {
+  const r = await Scan.analyze('Fail_Penting.zip', await Samples.LIST[3].make());
+  assert.ok(ids(r).includes('zipEncrypted') && ids(r).includes('zipDanger'));
+  assert.ok(r.entries.some((e) => e.name === 'Fail_Penting.pdf.exe' && e.encrypted));
+});
+test('PDF link to http .xyz is flagged', async () => {
+  const r = await Scan.analyze('Resit_Bayaran.pdf', await Samples.LIST[2].make());
+  assert.ok(r.links[0].reasons.includes('http') && r.links[0].reasons.includes('tld'));
+});
+
+console.log('Name tricks');
+test('right-to-left override is caught and shows the real name', async () => {
+  const r = await Scan.analyze('Invoice_‮fdp.apk', Samples.fakeApk('x.y', [], []));
+  assert.strictEqual(r.level, 'red');
+  assert.ok(ids(r).includes('bidi'));
+});
+test('double extension .pdf.exe', async () => {
+  const r = await Scan.analyze('Surat.pdf.exe', enc('MZ not really'));
+  assert.ok(ids(r).includes('doubleExt') && ids(r).includes('exeFile'));
+});
+test('script file by extension alone is red', async () => {
+  assert.strictEqual((await Scan.analyze('update.vbs', enc('WScript.Echo 1'))).level, 'red');
+});
+test('real PDF named .pdf with no active content is green', async () => {
+  assert.strictEqual((await Scan.analyze('menu.pdf', enc('%PDF-1.4\n%%EOF'))).level, 'green');
+});
+test('Office file with macros is red', async () => {
+  const z = Zip.build([{ name: '[Content_Types].xml', data: '<Types/>' }, { name: 'word/vbaProject.bin', data: 'x' }]);
+  const r = await Scan.analyze('Senarai_Gaji.docm', z);
+  assert.strictEqual(r.level, 'red');
+  assert.ok(ids(r).includes('macro'));
+});
+test('plain docx is green', async () => {
+  const z = Zip.build([{ name: '[Content_Types].xml', data: '<Types/>' }, { name: 'word/document.xml', data: '<w:document/>' }]);
+  assert.strictEqual((await Scan.analyze('Notes.docx', z)).level, 'green');
+});
+test('SVG with script is red', async () => {
+  assert.strictEqual((await Scan.analyze('card.svg', enc('<svg xmlns="http://www.w3.org/2000/svg"><script>location="http://x.top"</script></svg>'))).level, 'red');
+});
+
+console.log('Translations');
+const findingIds = ['bidi', 'doubleExt', 'spaces', 'disguised', 'mismatch', 'apkFile', 'exeFile', 'scriptFile', 'lnkFile', 'diskFile', 'lure', 'apkPerms', 'apkUnreadable', 'zipDanger', 'zipEncrypted', 'macro', 'embedded', 'remoteTemplate', 'pdfJs', 'pdfLaunch', 'pdfEmbedded', 'pdfAuto', 'pdfSubmit', 'badLinks', 'links', 'pdfCompressed', 'htmlFile', 'htmlPassword', 'htmlForm', 'svgScript', 'obfuscated', 'redirect'];
+test('scan.js only emits translated finding ids', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scan.js'), 'utf8');
+  const used = [...src.matchAll(/add\('(\w+)'/g)].map((m) => m[1]);
+  for (const id of used) assert.ok(findingIds.includes(id), id);
+});
+for (const lang of ['zh', 'en', 'ms']) {
+  test(`${lang} complete`, () => {
+    for (const k of Object.keys(I18N.ui.en)) assert.ok(I18N.ui[lang][k], 'ui.' + k);
+    for (const id of findingIds) assert.ok(I18N.findings[lang][id] && I18N.findings[lang][id].title && I18N.findings[lang][id].why, 'findings.' + id);
+    for (const k of Object.keys(I18N.perms.en)) assert.ok(I18N.perms[lang][k], 'perms.' + k);
+    for (const k of Object.keys(I18N.types.en)) assert.ok(I18N.types[lang][k], 'types.' + k);
+  });
+}
+
+(async () => {
+  for (const [name, fn] of queue) {
+    try { await fn(); pass++; console.log('  ok   ' + name); }
+    catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n       ')); }
+  }
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})();
