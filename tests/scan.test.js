@@ -106,6 +106,52 @@ test('SVG with script is red', async () => {
   assert.strictEqual((await Scan.analyze('card.svg', enc('<svg xmlns="http://www.w3.org/2000/svg"><script>location="http://x.top"</script></svg>'))).level, 'red');
 });
 
+console.log('Hidden tricks (real-malware style)');
+const zlib = require('zlib');
+const pdfWith = (...parts) => { const bufs = parts.map((p) => (typeof p === 'string' ? Buffer.from(p, 'latin1') : Buffer.from(p))); return new Uint8Array(Buffer.concat(bufs)); };
+test('RAR and 7z are yellow: cannot see inside', async () => {
+  for (const [n, b] of [['x.rar', Samples.fakeRar()], ['y.7z', new Uint8Array([0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C, 0, 4])]]) {
+    const r = await Scan.analyze(n, b);
+    assert.strictEqual(r.level, 'yellow', n);
+    assert.ok(ids(r).includes('archiveOpaque'), n);
+  }
+});
+test('PDF with #-encoded names (/J#61vaScript) is red and marked hidden', async () => {
+  const r = await Scan.analyze('Surat_PDRM.pdf', Samples.hiddenJsPdf());
+  assert.strictEqual(r.level, 'red');
+  for (const id of ['pdfJs', 'pdfAuto', 'pdfObfuscated']) assert.ok(ids(r).includes(id), id + ' in ' + ids(r));
+});
+test('PDF hiding JavaScript inside a compressed object stream is red', async () => {
+  const objs = zlib.deflateSync(Buffer.from('6 0 << /Type /Action /S /JavaScript /JS (app.alert(1)) /URI (http://192.0.2.10/x) >>', 'latin1'));
+  const b = pdfWith('%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n9 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ' + objs.length + ' >>\nstream\n', objs, '\nendstream\nendobj\n%%EOF');
+  const r = await Scan.analyze('Notis.pdf', b);
+  assert.strictEqual(r.level, 'red');
+  assert.ok(ids(r).includes('pdfJs') && ids(r).includes('pdfObfuscated'), ids(r).join(','));
+});
+test('clean PDF full of random compressed image data stays green (no false alarms)', async () => {
+  const rnd = new Uint8Array(3e6); for (let i = 0; i < rnd.length; i++) rnd[i] = (Math.imul(i, 2654435761) >>> 13) & 255;
+  rnd.set([0x2F, 0x4A, 0x53, 0x20, 0x2F, 0x41, 0x41, 0x20], 5000); // "/JS /AA " inside binary data
+  const b = pdfWith('%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n5 0 obj << /Type /XObject /Subtype /Image /Filter /FlateDecode /Length ' + rnd.length + ' >>\nstream\n', rnd, '\nendstream\nendobj\n%%EOF');
+  const r = await Scan.analyze('Brosur.pdf', b);
+  assert.strictEqual(r.level, 'green', ids(r).join(','));
+});
+test('zip inside a zip: hidden .exe is found, with its path', async () => {
+  const r = await Scan.analyze('Arkib_Dokumen.zip', Samples.nestedZip());
+  assert.strictEqual(r.level, 'red');
+  const f = r.findings.find((x) => x.id === 'zipDanger');
+  assert.match(f.values.names, /Lampiran\.zip › Surat_Saman\.pdf\.exe/);
+});
+test('“photo” inside a zip that is really an APK is found', async () => {
+  const r = await Scan.analyze('Arkib_Dokumen.zip', Samples.nestedZip());
+  assert.match(r.findings.find((x) => x.id === 'zipDanger').values.names, /Foto_Kemalangan\.jpg \(APK\)/);
+});
+test('zip of ordinary files (incl. a docx and nested clean zip) stays green', async () => {
+  const docx = Zip.build([{ name: '[Content_Types].xml', data: '<Types/>' }, { name: 'word/document.xml', data: '<w:document/>' }]);
+  const inner = Zip.build([{ name: 'a.txt', data: 'hello' }]);
+  const z = Zip.build([{ name: 'Menu.pdf', data: Samples.cleanPdf() }, { name: 'Senarai.docx', data: docx }, { name: 'lama.zip', data: inner }, { name: 'Nota.txt', data: 'hi' }]);
+  assert.strictEqual((await Scan.analyze('Fail.zip', z)).level, 'green');
+});
+
 console.log('Name only (before downloading)');
 test('name check: dangerous names are red', () => {
   for (const n of ['Jemputan_Kahwin.pdf.apk', 'Gambar_Parcel.apk', 'Invoice_‮fdp.apk', 'Resit.pdf.exe', 'update.vbs', 'Gaji.xlsm']) assert.strictEqual(Scan.analyzeName(n).level, 'red', n);
@@ -122,7 +168,7 @@ test('name check: double extension says what it pretends to be', () => {
 });
 
 console.log('Translations');
-const findingIds = ['archiveName', 'unknownExt', 'bidi', 'doubleExt', 'spaces', 'disguised', 'mismatch', 'apkFile', 'exeFile', 'scriptFile', 'lnkFile', 'diskFile', 'lure', 'apkPerms', 'apkUnreadable', 'zipDanger', 'zipEncrypted', 'macro', 'embedded', 'remoteTemplate', 'pdfJs', 'pdfLaunch', 'pdfEmbedded', 'pdfAuto', 'pdfSubmit', 'badLinks', 'links', 'pdfCompressed', 'htmlFile', 'htmlPassword', 'htmlForm', 'svgScript', 'obfuscated', 'redirect'];
+const findingIds = ['archiveOpaque', 'pdfObfuscated', 'archiveName', 'unknownExt', 'bidi', 'doubleExt', 'spaces', 'disguised', 'mismatch', 'apkFile', 'exeFile', 'scriptFile', 'lnkFile', 'diskFile', 'lure', 'apkPerms', 'apkUnreadable', 'zipDanger', 'zipEncrypted', 'macro', 'embedded', 'remoteTemplate', 'pdfJs', 'pdfLaunch', 'pdfEmbedded', 'pdfAuto', 'pdfSubmit', 'badLinks', 'links', 'pdfCompressed', 'htmlFile', 'htmlPassword', 'htmlForm', 'svgScript', 'obfuscated', 'redirect'];
 test('scan.js only emits translated finding ids', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scan.js'), 'utf8');
   const used = [...src.matchAll(/add\('(\w+)'/g)].map((m) => m[1]);
