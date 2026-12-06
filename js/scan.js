@@ -12,6 +12,51 @@
   const at = (u8, off, sig) => sig.every((b, i) => u8[off + i] === b);
   const str = (u8, off, s) => [...s].every((c, i) => u8[off + i] === c.charCodeAt(0));
 
+  // Decompress, keeping whatever came out even if the data ends with junk (common in PDFs).
+  async function inflateLenient(bytes, format, max) {
+    if (typeof DecompressionStream === 'undefined') return null;
+    const ds = new DecompressionStream(format);
+    const w = ds.writable.getWriter();
+    w.write(bytes).catch(() => {}); w.close().catch(() => {});
+    const r = ds.readable.getReader();
+    const chunks = []; let n = 0;
+    try {
+      for (;;) { const { value, done } = await r.read(); if (done) break; chunks.push(value); n += value.length; if (n > max) { r.cancel().catch(() => {}); break; } }
+    } catch (e) { /* keep partial output */ }
+    if (!n) return null;
+    const out = new Uint8Array(n); let p = 0; for (const c of chunks) { out.set(c, p); p += c.length; }
+    return out;
+  }
+
+  // PDF names may hide letters as #xx (e.g. /J#61vaScript = /JavaScript).
+  const decodePdfNames = (s) => s.replace(/\/[^\s\/\[\]<>()%{}]*#[0-9A-Fa-f]{2}[^\s\/\[\]<>()%{}]*/g, (m) => m.replace(/#([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
+
+  // Split a PDF into its structure ("skeleton", stream bodies cut out — they are binary and would give
+  // random false hits) plus the unpacked text of compressed object streams (/ObjStm), the only streams
+  // that can hide dictionaries such as /JavaScript or /OpenAction.
+  async function pdfParts(raw, u8) {
+    const re = /stream\r?\n/g;
+    let m, skeleton = '', last = 0, text = '', failed = 0, count = 0, total = 0;
+    while ((m = re.exec(raw))) {
+      const start = m.index + m[0].length;
+      let end = raw.indexOf('endstream', start);
+      if (end < 0) break;
+      skeleton += raw.slice(last, start);
+      last = end;
+      re.lastIndex = end + 9;
+      const dictStart = raw.lastIndexOf('<<', m.index);
+      const dict = dictStart >= 0 && m.index - dictStart < 3000 ? decodePdfNames(raw.slice(dictStart, m.index)) : '';
+      if (!/\/ObjStm\b/.test(dict) || count >= 300 || total > 30e6) continue;
+      while (end > start && (raw[end - 1] === '\n' || raw[end - 1] === '\r')) end--;
+      count++;
+      if (!/\/FlateDecode\b|\/Fl\b/.test(dict) || /\/(DecodeParms|ASCII|LZW)/.test(dict)) { failed++; continue; }
+      const out = await inflateLenient(u8.subarray(start, end), 'deflate', 8e6);
+      if (out) { total += out.length; text += '\n' + latin1(out); } else failed++;
+    }
+    skeleton += raw.slice(last);
+    return { skeleton, text, failed, count };
+  }
+
   // ---------- file families ----------
   const EXT_FAMILY = {
     jpg: 'image', jpeg: 'image', png: 'image', gif: 'image', webp: 'image', heic: 'image', heif: 'image', bmp: 'image',
@@ -53,7 +98,8 @@
       return /heic|heix|mif1|msf1|avif/.test(brand) ? { id: 'heic', family: 'image' } : /M4A/.test(brand) ? { id: 'audio', family: 'audio' } : { id: 'video', family: 'video' };
     }
     if (str(u8, 0, 'ID3') || (u8[0] === 0xFF && (u8[1] & 0xE0) === 0xE0) || str(u8, 0, 'OggS')) return { id: 'audio', family: 'audio' };
-    if (str(u8, 0, 'Rar!') || at(u8, 0, [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C])) return { id: 'archive', family: 'archive' };
+    if (str(u8, 0, 'Rar!')) return { id: 'rar', family: 'archive' };
+    if (at(u8, 0, [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C])) return { id: '7z', family: 'archive' };
     if (u8.length > 0x8006 && str(u8, 0x8001, 'CD001')) return { id: 'iso', family: 'disk' };
     // text-ish?
     const head = latin1(u8, 4096);
@@ -118,6 +164,35 @@
     return { url, host, reasons };
   }
 
+  // ---------- archives: names + real content, one level of zip-inside-zip ----------
+  const BIDI1 = /[‪-‮⁦-⁩]/;
+  const badEntryName = (n) => DANGEROUS.has(EXT_FAMILY[extOf(n)]) || BIDI1.test(n) || /\.(pdf|jpe?g|png|docx?)\s*\.(apk|exe|scr|bat|js|vbs|lnk|hta)$/i.test(n);
+
+  async function inspectZip(u8, entries, prefix, depth, budget) {
+    const out = { bad: [], encrypted: false, shown: [] };
+    for (const e of entries) {
+      if (e.name.endsWith('/')) continue;
+      const full = prefix + e.name;
+      out.shown.push({ name: full, size: e.size, encrypted: e.encrypted });
+      if (e.encrypted) out.encrypted = true;
+      if (badEntryName(e.name)) { out.bad.push(full); continue; }
+      if (e.encrypted || e.size > 60e6 || budget.bytes > 150e6 || budget.reads >= 60) continue;
+      const b = await Zip.read(u8, e, 60e6);
+      if (!b) continue;
+      budget.bytes += b.length; budget.reads++;
+      if (str(b, 0, 'MZ') || at(b, 0, [0x7F, 0x45, 0x4C, 0x46])) { out.bad.push(full + ' (EXE)'); continue; }
+      if (Zip.isZip(b)) {
+        const inner = Zip.list(b) || [];
+        if (inner.some((x) => x.name === 'AndroidManifest.xml')) { out.bad.push(full + ' (APK)'); continue; }
+        if (depth < 2 && !inner.some((x) => x.name === '[Content_Types].xml')) {
+          const r = await inspectZip(b, inner, full + ' › ', depth + 1, budget);
+          out.bad.push(...r.bad); out.shown.push(...r.shown); if (r.encrypted) out.encrypted = true;
+        }
+      }
+    }
+    return out;
+  }
+
   // ---------- main ----------
   async function analyze(name, input) {
     const u8 = input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -152,6 +227,7 @@
     if (fam === 'script') add('scriptFile', 'high', { ext });
     if (fam === 'shortcut') add('lnkFile', 'high', {});
     if (real.family === 'disk' || claimed === 'disk') add('diskFile', 'medium', {});
+    if (real.id === 'rar' || real.id === '7z') add('archiveOpaque', 'medium', { ext: real.id.toUpperCase() });
     const lure = LURES.exec(clean);
     if (lure && (fam || findings.some((f) => f.severity === 'high'))) add('lure', 'medium', { word: lure[0] });
 
@@ -183,10 +259,17 @@
 
     // --- archives & office documents
     if (zipEntries && real.id !== 'apk' && real.id !== 'xapk') {
-      res.entries = zipEntries.slice(0, 40).map((e) => ({ name: e.name, size: e.size, encrypted: e.encrypted }));
-      const bad = zipEntries.filter((e) => DANGEROUS.has(EXT_FAMILY[extOf(e.name)]) || /\.(pdf|jpe?g|png|docx?)\s*\.(apk|exe|scr|bat|js|vbs|lnk|hta)$/i.test(e.name));
-      const encrypted = zipEntries.some((e) => e.encrypted);
-      if (bad.length) add('zipDanger', 'high', { names: bad.slice(0, 5).map((e) => e.name).join(', ') });
+      let bad, encrypted;
+      if (real.id === 'zip') {
+        const z = await inspectZip(u8, zipEntries, '', 1, { bytes: 0, reads: 0 });
+        res.entries = z.shown.slice(0, 40);
+        bad = z.bad; encrypted = z.encrypted;
+      } else {
+        res.entries = zipEntries.slice(0, 40).map((e) => ({ name: e.name, size: e.size, encrypted: e.encrypted }));
+        bad = zipEntries.filter((e) => badEntryName(e.name)).map((e) => e.name);
+        encrypted = zipEntries.some((e) => e.encrypted);
+      }
+      if (bad.length) add('zipDanger', 'high', { names: bad.slice(0, 5).join(', ') + (bad.length > 5 ? ' …' : '') });
       if (encrypted) add('zipEncrypted', bad.length ? 'high' : 'medium', {});
       if (real.id === 'office') {
         if (zipEntries.some((e) => /vbaProject\.bin$/i.test(e.name)) || /^(docm|xlsm|pptm)$/.test(ext)) add('macro', 'high', {});
@@ -207,19 +290,30 @@
 
     // --- PDF
     if (real.id === 'pdf') {
-      const t = latin1(u8, 20 * 1024 * 1024);
-      if (/\/(JavaScript|JS)\b/.test(t)) add('pdfJs', 'high', {});
-      if (/\/Launch\b/.test(t)) add('pdfLaunch', 'high', {});
-      if (/\/EmbeddedFile\b/.test(t)) add('pdfEmbedded', 'medium', {});
-      if (/\/(OpenAction|AA)\b/.test(t)) add('pdfAuto', 'medium', {});
-      if (/\/SubmitForm\b/.test(t)) add('pdfSubmit', 'medium', {});
+      const full = latin1(u8, 20 * 1024 * 1024);
+      const streams = await pdfParts(full, u8);
+      const raw = streams.skeleton;
+      // everything we can read: structure + #-decoded names + unpacked object streams
+      const t = decodePdfNames(raw) + decodePdfNames(streams.text);
+      const RISKY = /\/(JavaScript|JS|Launch|OpenAction|AA|EmbeddedFile|SubmitForm|URI)\b/;
+      const has = (re) => re.test(t);
+      if (has(/\/(JavaScript|JS)\b/)) add('pdfJs', 'high', {});
+      if (has(/\/Launch\b/)) add('pdfLaunch', 'high', {});
+      if (has(/\/EmbeddedFile\b/)) add('pdfEmbedded', 'medium', {});
+      if (has(/\/(OpenAction|AA)\b/)) add('pdfAuto', 'medium', {});
+      if (has(/\/SubmitForm\b/)) add('pdfSubmit', 'medium', {});
+      // hidden: risky commands that only appear after decoding names or unpacking streams
+      const plainHits = new Set((raw.match(new RegExp(RISKY.source, 'g')) || []));
+      const allHits = new Set((t.match(new RegExp(RISKY.source, 'g')) || []));
+      const hidden = [...allHits].filter((k) => !plainHits.has(k) && k !== '/URI');
+      if (hidden.length) add('pdfObfuscated', 'high', { what: hidden.join(' ') });
       const re = /\/URI\s*\(([^)]{4,400})\)/g;
       let m;
-      while ((m = re.exec(t)) && res.links.length < 20) res.links.push(linkRisk(m[1]));
+      while ((m = re.exec(t)) && res.links.length < 20) if (!res.links.some((l) => l.url === m[1])) res.links.push(linkRisk(m[1]));
       const risky = res.links.filter((l) => l.reasons.length);
       if (risky.length) add('badLinks', 'high', { n: risky.length });
       else if (res.links.length) add('links', 'low', { n: res.links.length });
-      if (/\/ObjStm\b|\/FlateDecode\b/.test(t) && !findings.some((f) => f.id.startsWith('pdf'))) add('pdfCompressed', 'low', {});
+      if (streams.failed) add('pdfCompressed', 'low', {});
     }
 
     // --- HTML / SVG files (fake login pages)
