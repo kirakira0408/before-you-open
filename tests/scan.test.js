@@ -57,9 +57,23 @@ test('locked zip lists the hidden .pdf.exe', async () => {
   assert.ok(ids(r).includes('zipEncrypted') && ids(r).includes('zipDanger'));
   assert.ok(r.entries.some((e) => e.name === 'Fail_Penting.pdf.exe' && e.encrypted));
 });
-test('PDF link to http .xyz is flagged', async () => {
+test('PDF link to a raw http IP is flagged', async () => {
   const r = await Scan.analyze('Resit_Bayaran.pdf', await Samples.LIST[2].make());
-  assert.ok(r.links[0].reasons.includes('http') && r.links[0].reasons.includes('tld'));
+  assert.ok(r.links[0].reasons.includes('http') && r.links[0].reasons.includes('ip'), JSON.stringify(r.links));
+});
+test('suspicious domains are flagged', () => {
+  assert.ok(Scan.linkRisk('https://bank-verify.xyz/x').reasons.includes('tld'));
+  assert.ok(Scan.linkRisk('https://bit.ly/abc').reasons.includes('short'));
+  assert.deepStrictEqual(Scan.linkRisk('https://www.maybank2u.com.my/').reasons, []);
+});
+test('demo PDFs are well-formed (xref offsets point at objects)', async () => {
+  for (const b of [Samples.receiptPdf(), Samples.cleanPdf()]) {
+    const s = Buffer.from(b).toString('latin1');
+    const start = Number(/startxref\n(\d+)/.exec(s)[1]);
+    assert.ok(s.startsWith('xref', start));
+    const offs = [...s.slice(start).matchAll(/(\d{10}) 00000 n/g)].map((m) => Number(m[1]));
+    offs.forEach((o, i) => assert.ok(s.startsWith(`${i + 1} 0 obj`, o), 'obj ' + (i + 1)));
+  }
 });
 
 console.log('Name tricks');
