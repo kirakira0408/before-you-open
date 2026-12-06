@@ -71,10 +71,12 @@
     const c = { red: 0, yellow: 0, green: 0 };
     results.forEach((r) => { if (c[r.level] != null) c[r.level]++; });
     const sorted = results.map((r, i) => [r, i]).sort((a, b) => RANK[a[0].level] - RANK[b[0].level]);
-    box.innerHTML = `<div class="summary"><p>${t('summary', { n: results.length, red: c.red, yellow: c.yellow, green: c.green })}</p>` +
-      `<div class="bar">${['red', 'yellow', 'green'].map((k) => (c[k] ? `<span class="${k}" style="flex:${c[k]}"></span>` : '')).join('')}</div>` +
-      (isDemo ? `<p class="demo-note">${t('demoNote')}</p>` : '') +
+    const label = { red: t('statRed'), yellow: t('statYellow'), green: t('statGreen') };
+    box.innerHTML = `<div class="summary"><div class="summary-head"><p>${t('summary', { n: results.length, red: c.red, yellow: c.yellow, green: c.green })}</p>` +
       `<button type="button" class="btn ghost small" id="clear">${t('clear')}</button></div>` +
+      `<div class="stats">${['red', 'yellow', 'green'].map((k) => `<div class="stat ${k}"><b>${c[k]}</b><span>${label[k]}</span></div>`).join('')}</div>` +
+      `<div class="bar">${['red', 'yellow', 'green'].map((k) => (c[k] ? `<span class="${k}" style="flex:${c[k]}"></span>` : '')).join('')}</div>` +
+      (isDemo ? `<p class="demo-note">${t('demoNote')}</p>` : '') + '</div>' +
       sorted.map(([r, i]) => cardHtml(r, i)).join('');
     $('#clear').onclick = () => { results = []; isDemo = false; render(); setStatus(''); };
     $('#respond').hidden = !(c.red || c.yellow);
@@ -85,7 +87,7 @@
   async function scanItems(items, demo) {
     isDemo = !!demo;
     if (!items.length) { setStatus(t('emptyFolder')); return; }
-    setStatus(t('scanning'));
+    setStatus('<span class="spinner" aria-hidden="true"></span>' + t('scanning'));
     results = [];
     for (const it of items.slice(0, 500)) {
       try {
