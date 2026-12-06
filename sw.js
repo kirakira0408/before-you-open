@@ -1,5 +1,5 @@
 /* Before You Open — service worker: offline cache + receive files shared from WhatsApp. */
-const VERSION = 'boo-v1';
+const VERSION = 'boo-v2';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/zip.js', 'js/axml.js', 'js/scan.js', 'js/samples.js', 'js/i18n.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
