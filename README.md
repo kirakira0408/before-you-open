@@ -25,6 +25,17 @@ often older relatives who cannot tell an `.apk` from a `.pdf` and have never hea
 Results: 🔴 dangerous · 🟡 suspicious · 🟢 no common danger signs found (clearly **not** a guarantee).
 A SHA-256 fingerprint and an optional VirusTotal look-up link are shown — only the hash would leave the device, and only if the user taps it.
 
+## Two steps: before downloading, before opening
+
+**Downloading a file does not infect a phone — opening it does** (installing the APK, extracting the ZIP, opening the PDF).
+And no app can see inside a WhatsApp file before it is downloaded: WhatsApp is end-to-end encrypted, so only the
+receiver’s phone can unlock it. So Before You Open checks in two steps:
+
+1. **Not downloaded yet → check the name.** WhatsApp shows the file name before download. Type it in; names like
+   `Jemputan_Kahwin.pdf.apk`, hidden reverse-text names, `.apk`, `.exe`, `.xlsm`, `.zip` are flagged straight away.
+2. **Downloaded, not opened → check the content.** Share the file from WhatsApp into the app (or pick it); the real
+   type, APK permissions, ZIP contents and PDF scripts are checked without opening it.
+
 ## How people get files into it
 
 - **Android:** open the site in Chrome → *Add to Home screen*. It installs as an app with a **share target**, so in WhatsApp you
@@ -46,7 +57,7 @@ A SHA-256 fingerprint and an optional VirusTotal look-up link are shown — only
 
 ```powershell
 node serve.js            # http://localhost:5175
-node tests/scan.test.js  # 27 tests: ZIP/APK parsing, every demo sample, name tricks, translations
+node tests/scan.test.js  # 31 tests: ZIP/APK parsing, every demo sample, name tricks, translations
 node tools/make-icons.js # regenerates icons/ (pure Node, zlib)
 node tools/make-test-files.js ..\test-files  # harmless VIRUS_TEST_* and CLEAN_TEST_* folder / zip / pdf for testing on a phone
 ```
