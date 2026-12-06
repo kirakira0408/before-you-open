@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Before You Open</title>
+  <meta name="description" content="Check WhatsApp files (APK, PDF, ZIP…) for scam and malware signs before you open them. Runs on your device; nothing is uploaded.">
+  <meta name="theme-color" content="#0f5c4c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="32" height="32">
+      <div><strong>Before You Open</strong><span data-i18n="tagline"></span></div>
+    </div>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-lang="zh">中文</button>
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="ms">BM</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="drop">
+      <h1 data-i18n="heroTitle"></h1>
+      <p class="sub" data-i18n="heroSub"></p>
+      <div class="actions">
+        <label class="btn primary"><input type="file" id="files" multiple hidden><span data-i18n="pickFiles"></span></label>
+        <label class="btn" id="folderBtn"><input type="file" id="folder" webkitdirectory multiple hidden><span data-i18n="pickFolder"></span></label>
+        <button type="button" class="btn ghost" id="demo" data-i18n="tryDemo"></button>
+      </div>
+      <p class="drop-hint" data-i18n="dropHint"></p>
+      <p class="privacy" data-i18n="privacy"></p>
+    </section>
+
+    <section id="status" class="status" hidden></section>
+    <section id="results" aria-live="polite"></section>
+
+    <section id="respond" class="respond" hidden>
+      <h2 data-i18n="respondTitle"></h2>
+      <div class="cols">
+        <div class="col">
+          <h3 data-i18n="notOpenedTitle"></h3>
+          <ol><li data-i18n="notOpened1"></li><li data-i18n="notOpened2"></li><li data-i18n="notOpened3"></li><li data-i18n="notOpened4"></li></ol>
+        </div>
+        <div class="col urgent">
+          <h3 data-i18n="openedTitle"></h3>
+          <ol><li data-i18n="opened1"></li><li data-i18n="opened2"></li><li data-i18n="opened3"></li><li data-i18n="opened4"></li><li data-i18n="opened5"></li></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="how">
+      <h2 data-i18n="howTitle"></h2>
+      <ul>
+        <li data-i18n="howAndroid"></li>
+        <li data-i18n="howPick"></li>
+        <li data-i18n="howDesktop"></li>
+      </ul>
+    </section>
+
+    <section class="how wa">
+      <h2 data-i18n="waTitle"></h2>
+      <ul><li data-i18n="wa1"></li><li data-i18n="wa2"></li><li data-i18n="wa3"></li><li data-i18n="wa4"></li></ul>
+    </section>
+  </main>
+
+  <footer><span data-i18n="footer"></span> · <a href="https://github.com/kirakira0408/before-you-open">GitHub</a></footer>
+
+  <script src="js/zip.js"></script>
+  <script src="js/axml.js"></script>
+  <script src="js/scan.js"></script>
+  <script src="js/samples.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
