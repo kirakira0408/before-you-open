@@ -36,7 +36,7 @@ function docx(text) {
   ]);
 }
 
-const README_VIRUS = 'VIRUS TEST FILES - made by Before You Open (hackathon demo)\r\n\r\nThese files only LOOK dangerous so the checker turns RED.\r\nThey contain no working code:\r\n- the .apk files hold only a manifest + a text placeholder (Android will refuse to install them)\r\n- the PDF script only shows an alert; its link goes to a reserved test address (192.0.2.10) that reaches nothing\r\n- the .exe inside the zip is just text\r\n- the HTML form posts to a reserved test address (198.51.100.7)\r\n';
+const README_VIRUS = 'VIRUS TEST FILES - made by Before You Open (hackathon demo)\r\n\r\nThese files only LOOK dangerous so the checker turns RED.\r\nThey contain no working code:\r\n- the .apk files hold only a manifest + a text placeholder (Android will refuse to install them)\r\n- the PDF script only shows an alert; its link goes to a reserved test address (192.0.2.10) that reaches nothing\r\n- the .exe inside the zip is just text\r\n- the HTML form posts to a reserved test address (198.51.100.7)\r\n- Surat_PDRM.pdf hides its alert-only script with #-codes (/J#61vaScript)\r\n- Arkib_Dokumen.zip has a zip inside a zip and a "photo" that is an empty demo APK\r\n- Gambar_Raya.rar is only a RAR signature + text; it cannot be extracted\r\n';
 const README_CLEAN = 'CLEAN TEST FILES - made by Before You Open (hackathon demo)\r\n\r\nOrdinary files. The checker should show GREEN for all of them.\r\n';
 
 async function main() {
@@ -46,6 +46,9 @@ async function main() {
     ['Resit_Bayaran.pdf', S.receiptPdf()],
     ['Fail_Penting.zip', S.lockedZip()],
     ['Semak_Akaun.html', S.loginHtml()],
+    ['Surat_PDRM.pdf', S.hiddenJsPdf()],
+    ['Arkib_Dokumen.zip', S.nestedZip()],
+    ['Gambar_Raya.rar', S.fakeRar()],
     ['Invoice_‮fdp.apk', S.fakeApk('com.invoice.viewer', ['android.permission.READ_SMS', 'android.permission.RECEIVE_SMS', 'android.permission.INTERNET'], [{ name: '.A', permission: 'android.permission.BIND_ACCESSIBILITY_SERVICE' }], 'Invoice')],
   ];
   const clean = [
