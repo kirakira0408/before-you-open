@@ -65,6 +65,41 @@
     ], 'Demo sample made by Before You Open. Harmless.');
   }
 
+  // Same idea as receiptPdf, but the dangerous names are written in #xx code (/J#61vaScript) to dodge simple scanners.
+  // Still a valid PDF; the script only shows an alert.
+  function hiddenJsPdf() {
+    const js = 'app.alert("Demo only - Before You Open");';
+    return pdf([
+      '<< /Type /Catalog /Pages 2 0 R /Open#41ction 6 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+      FONT,
+      textStream(['SURAT PDRM (DEMO - Before You Open)', 'Harmless training sample.', 'Its auto-run script is disguised with #-codes', '(/J#61vaScript) so simple scanners miss it.', 'The script only shows an alert.']),
+      '<< /Type /Action /S /J#61vaScript /J#53 7 0 R >>',
+      `<< /Length ${js.length} >>\nstream\n${js}\nendstream`,
+    ], 'Demo sample made by Before You Open. Harmless.');
+  }
+
+  // Only a RAR signature + text: not a real archive, cannot be extracted.
+  function fakeRar() {
+    const head = new Uint8Array([0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00]);
+    const body = enc(' DEMO ONLY - Before You Open. Not a real RAR archive.');
+    const out = new Uint8Array(head.length + body.length); out.set(head); out.set(body, head.length); return out;
+  }
+
+  // zip inside a zip, plus a "photo" that is really an APK.
+  function nestedZip() {
+    const inner = Zip.build([
+      { name: 'Surat_Saman.pdf.exe', data: 'MZ DEMO ONLY - this is text, not a program' },
+      { name: 'Baca.txt', data: 'Demo.' },
+    ]);
+    return Zip.build([
+      { name: 'Dokumen/Lampiran.zip', data: inner },
+      { name: 'Dokumen/Foto_Kemalangan.jpg', data: parcelApk() },
+      { name: 'Dokumen/Nota.txt', data: 'Sila semak lampiran. (demo)' },
+    ]);
+  }
+
   function lockedZip() {
     return Zip.build([
       { name: 'Fail_Penting.pdf.exe', data: 'MZ DEMO ONLY - not a program', encrypted: true },
@@ -114,11 +149,14 @@
     { name: 'Resit_Bayaran.pdf', expect: 'red', make: async () => receiptPdf() },
     { name: 'Fail_Penting.zip', expect: 'red', make: async () => lockedZip() },
     { name: 'Semak_Akaun.html', expect: 'red', make: async () => loginHtml() },
+    { name: 'Surat_PDRM.pdf', expect: 'red', make: async () => hiddenJsPdf() },
+    { name: 'Arkib_Dokumen.zip', expect: 'red', make: async () => nestedZip() },
+    { name: 'Gambar_Raya.rar', expect: 'yellow', make: async () => fakeRar() },
     { name: 'Menu_Kenduri.pdf', expect: 'green', make: async () => cleanPdf() },
     { name: 'Foto_Raya.jpg', expect: 'green', make: cleanJpeg },
   ];
 
   async function all() { return Promise.all(LIST.map(async (s) => ({ name: s.name, expect: s.expect, bytes: await s.make() }))); }
 
-  return { LIST, all, fakeApk, weddingApk, parcelApk, receiptPdf, lockedZip, loginHtml, cleanPdf, pdf };
+  return { LIST, all, fakeApk, weddingApk, parcelApk, receiptPdf, hiddenJsPdf, fakeRar, nestedZip, lockedZip, loginHtml, cleanPdf, pdf };
 });
