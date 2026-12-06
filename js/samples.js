@@ -35,18 +35,34 @@
       'Gambar');
   }
 
+  // Builds a small, well-formed PDF (with xref) so normal viewers open it.
+  // objs: array of object bodies; obj 1 must be the catalog.
+  function pdf(objs, comment) {
+    let out = '%PDF-1.7\n%\xE2\xE3\xCF\xD3\n' + (comment ? '% ' + comment + '\n' : '');
+    const offs = [];
+    objs.forEach((body, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${body}\nendobj\n`; });
+    const xref = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    const b = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) b[i] = out.charCodeAt(i) & 255; return b;
+  }
+  const textStream = (lines) => { const s = 'BT /F1 13 Tf 30 250 Td 18 TL ' + lines.map((l) => `(${l.replace(/[()\\]/g, '\\$&')}) '`).join(' ') + ' ET'; return `<< /Length ${s.length} >>\nstream\n${s}\nendstream`; };
+  const FONT = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+
+  // Reserved test addresses (RFC 5737): they can never reach a real server.
+  const FAKE_LOGIN = 'http://192.0.2.10/bank-login';
+  const FAKE_SUBMIT = 'http://198.51.100.7/submit';
+
   function receiptPdf() {
-    return enc([
-      '%PDF-1.7',
-      '% Demo sample made by Before You Open. Harmless: the script below only shows an alert.',
-      '1 0 obj << /Type /Catalog /Pages 2 0 R /OpenAction 4 0 R >> endobj',
-      '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
-      '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Annots [5 0 R] >> endobj',
-      '4 0 obj << /Type /Action /S /JavaScript /JS (app.alert\\("Demo only"\\);) >> endobj',
-      '5 0 obj << /Type /Annot /Subtype /Link /Rect [20 20 280 60] /A << /S /URI /URI (http://bank-verify-demo.xyz/login) >> >> endobj',
-      'trailer << /Root 1 0 R >>',
-      '%%EOF',
-    ].join('\n'));
+    return pdf([
+      '<< /Type /Catalog /Pages 2 0 R /OpenAction 6 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /Annots [7 0 R] >>',
+      FONT,
+      textStream(['RESIT BAYARAN (DEMO - Before You Open)', 'This is a harmless training sample.', 'It contains a tiny script (shows an alert only)', 'and a link to a reserved test address', '(192.0.2.10) that can never reach a real site.', '', '[ Tap here to "verify your account" ]']),
+      '<< /Type /Action /S /JavaScript /JS (app.alert\\("Demo only - Before You Open"\\);) >>',
+      `<< /Type /Annot /Subtype /Link /Rect [30 120 330 145] /Border [0 0 0] /A << /S /URI /URI (${FAKE_LOGIN}) >> >>`,
+    ], 'Demo sample made by Before You Open. Harmless.');
   }
 
   function lockedZip() {
@@ -60,16 +76,18 @@
     return enc('<!doctype html><html><head><title>Semak Akaun</title></head><body>' +
       '<!-- Demo sample made by Before You Open. The form goes nowhere real. -->' +
       '<h1>Akaun anda disekat</h1><p>Sila log masuk untuk sahkan.</p>' +
-      '<form action="http://akaun-semak-demo.top/submit" method="post"><input name="u" placeholder="ID"><input type="password" name="p"><button>Log masuk</button></form>' +
+      '<form action="' + FAKE_SUBMIT + '" method="post"><input name="u" placeholder="ID"><input type="password" name="p"><button>Log masuk</button></form>' +
       '<script>var x = atob("ZGVtbw==");</script></body></html>');
   }
 
-  function cleanPdf() {
-    return enc(['%PDF-1.4', '% Demo: a plain one-page menu. Nothing active inside.',
-      '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
-      '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
-      '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >> endobj',
-      'trailer << /Root 1 0 R >>', '%%EOF'].join('\n'));
+  function cleanPdf(lines) {
+    return pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+      FONT,
+      textStream(lines || ['MENU KENDURI (DEMO - Before You Open)', '', '- Nasi minyak', '- Ayam masak merah', '- Dalca sayur', '- Air sirap', '', 'A plain, clean PDF: no scripts, no links.']),
+    ], 'Demo: a plain one-page document. Nothing active inside.');
   }
 
   // A tiny real JPEG drawn on a canvas when possible; a minimal JPEG otherwise (Node tests).
@@ -102,5 +120,5 @@
 
   async function all() { return Promise.all(LIST.map(async (s) => ({ name: s.name, expect: s.expect, bytes: await s.make() }))); }
 
-  return { LIST, all, fakeApk };
+  return { LIST, all, fakeApk, weddingApk, parcelApk, receiptPdf, lockedZip, loginHtml, cleanPdf, pdf };
 });
