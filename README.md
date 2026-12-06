@@ -46,8 +46,9 @@ A SHA-256 fingerprint and an optional VirusTotal look-up link are shown — only
 
 ```powershell
 node serve.js            # http://localhost:5175
-node tests/scan.test.js  # 25 tests: ZIP/APK parsing, every demo sample, name tricks, translations
+node tests/scan.test.js  # 27 tests: ZIP/APK parsing, every demo sample, name tricks, translations
 node tools/make-icons.js # regenerates icons/ (pure Node, zlib)
+node tools/make-test-files.js ..\test-files  # harmless VIRUS_TEST_* and CLEAN_TEST_* folder / zip / pdf for testing on a phone
 ```
 
 No build step. Plain HTML/CSS/JS; open `index.html` through any static server.
@@ -72,5 +73,5 @@ No build step. Plain HTML/CSS/JS; open `index.html` through any static server.
 | Third-party libraries | **None.** No frameworks, no CDN, no npm packages. Only browser built-ins (`crypto.subtle`, `DecompressionStream`, Cache Storage) and Node built-ins for the dev server, tests and icon script. |
 | AI tools | **Claude Code (Anthropic)** helped write the code, tests, translations and this README. The team chose the problem, reviewed and tested the result. Kiro was not used. |
 | External services | None at runtime. The optional VirusTotal link opens virustotal.com with the file’s SHA-256 only when the user taps it. Hosted on GitHub Pages. |
-| Data | All demo files are **fictional and harmless**, generated in the browser: the “APKs” contain only a manifest and a text placeholder (no code), the PDF script only shows an alert, the HTML form points to a non-existent `.top` demo domain. No real malware, no real people, no real bank branding. |
+| Data | All demo files are **fictional and harmless**, generated in the browser: the “APKs” contain only a manifest and a text placeholder (no code), the PDF script only shows an alert, and every link / form points to reserved test addresses (192.0.2.10, 198.51.100.7, RFC 5737) that can never reach a real server. No real malware, no real people, no real bank branding. |
 | Privacy | Files never leave the device. No analytics, no cookies; only the language choice is saved in `localStorage`. |
